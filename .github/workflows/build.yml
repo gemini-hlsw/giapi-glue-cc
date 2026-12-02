@@ -1,0 +1,28 @@
+name: Build
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build external dependencies image
+        uses: docker/build-push-action@v6
+        with:
+          context: external
+          tags: giapi-glue-cpp20-ext:rocky9
+          load: true
+          cache-from: type=gha,scope=external
+          cache-to: type=gha,scope=external,mode=max
+
+      # The default builder uses the local docker image store, where the
+      # dependencies image was loaded; the buildx container builder can't see it.
+      - name: Build giapi-glue-cc
+        run: docker buildx build --builder default -t giapi-glue-cc .
