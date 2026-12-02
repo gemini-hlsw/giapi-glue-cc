@@ -17,10 +17,9 @@ namespace giapi {
          *
          * @param detID Detector topic identifier.
          * @param callback Non-owning function pointer invoked with the received data bytes.
-         * @return Status code (0 for success, nonzero for failure).
          * @throws std::runtime_error If an error occurs.
          */
-        static int receiveImage(const std::string& detID, void (*callback)(const std::vector<unsigned char>&)) noexcept(false);
+        static void receiveImage(const std::string& detID, void (*callback)(const std::vector<unsigned char>&));
 
 
         /**
@@ -29,13 +28,12 @@ namespace giapi {
          * @param detID Detector topic identifier.
          * @param callback Non-owning function pointer invoked with the received bytes and a timestamp.
          *                 Timestamp semantics: microseconds representing message time or delay.
-         * @return Status code (0 for success, nonzero for failure).
          * @throws std::runtime_error If an error occurs.
          */
-        static int receiveImage(const std::string& detID, 
+        static void receiveImage(const std::string& detID,
                                 void (*callback)(const std::vector<unsigned char>&, uint64_t)
-                               ) noexcept(false);
-        
+                               );
+
 
         /**
          * @brief Receives an image asynchronously using a callback.
@@ -43,12 +41,11 @@ namespace giapi {
          * @param detID Detector topic identifier.
          * @param callback Non-owning function pointer invoked with the received data data bytes.
          * @param ack When true, the implementation will publish lightweight ACKs according to protocol.
-         * @return Status code (0 for success, nonzero for failure).
          * @throws std::runtime_error If an error occurs.
          */
-        static int receiveImage(const std::string& detID, 
-                                void (*callback)(const std::vector<unsigned char>&), 
-                                const bool ack) noexcept(false);
+        static void receiveImage(const std::string& detID,
+                                void (*callback)(const std::vector<unsigned char>&),
+                                const bool ack);
 
         /**
          * @brief Receives an image asynchronously using a callback that also receives a timestamp.
@@ -57,13 +54,12 @@ namespace giapi {
          * @param callback Non-owning function pointer invoked with the received bytes and a timestamp.
          *                 Timestamp semantics: microseconds representing message time delay.
          * @param ack When true, the implementation will publish lightweight ACKs according to protocol.
-         * @return Status code (0 for success, nonzero for failure).
          * @throws std::runtime_error If an error occurs.
          */
 
-        static int receiveImage(const std::string& detID, 
+        static void receiveImage(const std::string& detID,
                                 void (*callback)(const std::vector<unsigned char>&, uint64_t),
-                                const bool ack) noexcept(false);
+                                const bool ack);
 
 
         /**
