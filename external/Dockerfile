@@ -1,6 +1,10 @@
 FROM rockylinux/rockylinux:9
-RUN dnf -y group install "Development Tools" 
-RUN dnf -y install  cmake
+RUN dnf -y group install "Development Tools"
+RUN dnf -y install  cmake lz4-devel libzstd-devel
+# cppunit-devel (unit tests) comes from EPEL and needs CRB enabled
+RUN dnf -y install epel-release dnf-plugins-core && \
+    dnf config-manager --set-enabled crb && \
+    dnf -y install cppunit-devel
 
 
 COPY . /home/software/giapi-glue-cc/external
@@ -10,8 +14,8 @@ ENV GIAPI_ROOT=/home/software/giapi-glue-cc
 ENV BOOST_ROOT=/home/software/giapi-glue-cc/external/boost
 
 
-## APR 
-RUN cd $GIAPI_ROOT/external/apr-1.7.5 && \ 
+## APR
+RUN cd $GIAPI_ROOT/external/apr-1.7.5 && \
     ./configure --prefix=$GIAPI_ROOT/external/apr CXXFLAGS="-std=c++14" && \
     make -j 4 && make install && ln -s $GIAPI_ROOT/external/apr-1.7.5 apr-1
 
@@ -23,12 +27,12 @@ RUN cd $GIAPI_ROOT/external/expat-2.6.4 && \
     make -j 4 && make install
 
 
-## APR-util 
+## APR-util
 RUN cd $GIAPI_ROOT/external/apr-util-1.6.3 && \
     ./configure --with-apr=$GIAPI_ROOT/external/apr \
     --with-expat=$GIAPI_ROOT/external/expat \
     --prefix=$GIAPI_ROOT/external/apr-util CXXFLAGS="-std=c++14" && \
-    make -j 4 && make install 
+    make -j 4 && make install
 
 
 ## log4cxx
