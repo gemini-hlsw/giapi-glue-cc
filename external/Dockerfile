@@ -1,6 +1,10 @@
 FROM rockylinux/rockylinux:9
 RUN dnf -y group install "Development Tools"
 RUN dnf -y install  cmake lz4-devel libzstd-devel
+# cppunit-devel (unit tests) comes from EPEL and needs CRB enabled
+RUN dnf -y install epel-release dnf-plugins-core && \
+    dnf config-manager --set-enabled crb && \
+    dnf -y install cppunit-devel
 
 
 COPY . /home/software/giapi-glue-cc/external

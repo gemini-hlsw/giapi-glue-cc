@@ -4,10 +4,11 @@ COPY . /home/software/giapi-glue-cc
 ENV GIAPI_ROOT=/home/software/giapi-glue-cc
 ENV BOOST_ROOT=/home/software/giapi-glue-cc/external/boost
 WORKDIR /home/software/giapi-glue-cc
-# build lib giapi-glue and register library dirs so programs run without LD_LIBRARY_PATH
+# build lib giapi-glue and register library dirs so programs run without LD_LIBRARY_PATH.
+# libcurl and expat are left out on purpose: registering them globally shadows the
+# system copies that dnf depends on (the bundled curl has no SSL), breaking dnf.
 RUN make && make install && \
-    for d in apr/lib apr-util/lib expat/lib activemq-cpp/lib log4cxx/lib64 \
-             libcurl/lib curlpp/lib; do \
+    for d in apr/lib apr-util/lib activemq-cpp/lib log4cxx/lib64 curlpp/lib; do \
         echo ${GIAPI_ROOT}/external/$d; \
     done > /etc/ld.so.conf.d/giapi.conf && \
     echo ${GIAPI_ROOT}/install/lib >> /etc/ld.so.conf.d/giapi.conf && \
