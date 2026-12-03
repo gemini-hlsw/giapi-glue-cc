@@ -19,7 +19,7 @@ namespace giapi {
          * @param callback Non-owning function pointer invoked with the received data bytes.
          * @throws std::runtime_error If an error occurs.
          */
-        static void receiveImage(const std::string& detID, void (*callback)(const std::vector<unsigned char>&));
+        static void receiveImage(const std::string& detID, void (*callback)(const std::vector<unsigned char>&)) noexcept(false);
 
 
         /**
@@ -32,7 +32,7 @@ namespace giapi {
          */
         static void receiveImage(const std::string& detID,
                                 void (*callback)(const std::vector<unsigned char>&, uint64_t)
-                               );
+                               ) noexcept(false);
 
 
         /**
@@ -45,7 +45,7 @@ namespace giapi {
          */
         static void receiveImage(const std::string& detID,
                                 void (*callback)(const std::vector<unsigned char>&),
-                                const bool ack);
+                                const bool ack) noexcept(false);
 
         /**
          * @brief Receives an image asynchronously using a callback that also receives a timestamp.
@@ -59,7 +59,7 @@ namespace giapi {
 
         static void receiveImage(const std::string& detID,
                                 void (*callback)(const std::vector<unsigned char>&, uint64_t),
-                                const bool ack);
+                                const bool ack) noexcept(false);
 
 
         /**
