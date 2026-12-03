@@ -1,0 +1,21 @@
+.git
+
+# Host build outputs; the image builds its own for its architecture
+**/*.o
+**/*.d
+libgiapi-glue-cc*
+install/
+dist/
+test/unit/libgiapi-unit-test
+test/integration/libgiapi-integration
+
+# Example programs are extensionless binaries, so allow only source files
+src/examples/*
+!src/examples/*.cpp
+!src/examples/*.h
+!src/examples/*.sh
+!src/examples/*.properties
+!src/examples/*.fits
+!src/examples/*.xml
+!src/examples/Makefile
+!src/examples/InstrumentDummyPython
