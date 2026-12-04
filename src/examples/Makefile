@@ -11,7 +11,7 @@ LIBS= -lgiapi-glue-cc -lactivemq-cpp -llog4cxx -lapr-1 -lcurlpp -lcurl
 
 LD_LIBRARY_PATH := ../../:$(LOG4CXX_LIB):$(CPPUNIT_LIB):$(ACTIVEMQ_LIB):$(APR_LIB):$(APRUTIL_LIB):$(CURLPP_LIB):$(CURLPP_LIB64)
 
-all: fits_receiver fits_sender tcsApplyOffset tcsApplyOffsetCallback seq-command tcscontext pcsupdater obsevent epicssubscription epicsget logging fileevents status services apply-command any-command observe-simulator ghost-split-command igrins2obssimulator
+all: fits_receiver fits_sender tcsApplyOffset tcsApplyOffsetCallback seq-command tcscontext pcsupdater obsevent epicssubscription epicsget logging fileevents status services apply-command any-command observe-simulator ghost-split-command igrins2obssimulator scorpioobssimulator
 
 seq-command: seq-command.o
 
@@ -69,6 +69,9 @@ engineering: engineering.o
 igrins2obssimulator: igrins2obssimulator.o
 	$(CXX) $(LIB_DIRS) $(LIBS) -o $@  $<
 
+scorpioobssimulator: scorpioobssimulator.o
+	$(CXX) $(LIB_DIRS) $(LIBS) -o $@  $<
+
 gpim1zernikes: gpim1zernikes.o
 	$(CXX) $(LIB_DIRS) $(LIBS) -o $@  $<
 
@@ -89,7 +92,7 @@ epicssubscription: epicssubscription.o EpicsHandlerDemo.o
 	$(CXX) $(LIB_DIRS) $(LIBS) -o $@  $<
 
 clean:
-	-$(RM) *.o *.d stresstest seq-command pcsupdater tcscontext obsevent epicssubscription pcsupdater logging fileevents status services apply-command any-command obsacq gpim1zernikes gipsimulatior gpiobssimulator engineering ghost-split-command igrins2obssimulator
+	-$(RM) *.o *.d stresstest seq-command pcsupdater tcscontext obsevent epicssubscription pcsupdater logging fileevents status services apply-command any-command obsacq gpim1zernikes gipsimulatior gpiobssimulator engineering ghost-split-command igrins2obssimulator scorpioobssimulator
 run:
 	@echo $(LD_LIBRARY_PATH)
 
