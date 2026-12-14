@@ -28,3 +28,8 @@ src/examples/tcscontext
 src/examples/observe-simulator
 src/examples/epicsget
 src/examples/scorpioobssimulator
+src/examples/fits_receiver
+src/examples/fits_sender
+src/examples/ghost-split-command
+src/examples/gpisimulator
+src/examples/igrins2obssimulator
