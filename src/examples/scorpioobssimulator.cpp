@@ -1,8 +1,10 @@
 /**
  * Simulates the SCORPIO side of an observation. APPLY for SCO:* keys is
- * printed and completes after 5 s. For each OBSERVE START it copies a sample
- * FITS file to the DHS science data path under the data label sent by GMP,
- * posts the observation events and reports completion.
+ * printed, remembered and completes after 5 s. For each OBSERVE START every
+ * detector enabled by the last APPLY runs integrationCount integrations of
+ * intTime ms. Each integration copies the sample FITS file of its detector to
+ * the DHS science data path as <label>_<nnn> and posts the observation events
+ * of that file. Detectors run at the same time and share the file numbering.
  *
  * GDS open/keywords/close are left to the sequence executor, as in the real
  * system. Requires GMP running on gmp.hostname.
@@ -10,7 +12,10 @@
 
 #include <atomic>
 #include <fstream>
+#include <cstdio>
 #include <iostream>
+#include <map>
+#include <mutex>
 #include <signal.h>
 #include <string>
 #include <thread>
@@ -32,28 +37,54 @@ using namespace giapi;
 using namespace giapi::command;
 using namespace std;
 
-static const char *SAMPLE_FILE = "S20110427-01.fits";
+struct Detector {
+    string name;
+    string sampleFile;
+};
+
+static const vector<Detector> DETECTORS = {
+    {"VIS_zi", "test-042_STANDARD_VISVis19_36_27_S20261113S0001_001.fits"},
+    {"VIS_gr", "test-042_STANDARD_VISVis19_36_27_S20261113S0001_002.fits"}
+};
+
+struct Run {
+    const Detector *detector;
+    long intTimeMs;
+    int count;
+};
+
+static mutex appliedMutex;
+static map<string, string> applied;
+
+// The JMS session behind DataUtil must not be used from two threads at once
+static mutex postMutex;
 
 static decaf::util::concurrent::CountDownLatch endLock(1);
 
-static string fileNameFor(const string &dataLabel) {
+static string appliedValue(const string &key) {
+    lock_guard<mutex> lock(appliedMutex);
+    map<string, string>::const_iterator it = applied.find(key);
+    return it == applied.end() ? "" : it->second;
+}
+
+// GDS expects the file name without .fits
+static string fileNameFor(const string &dataLabel, int fileNumber) {
     const string ext = ".fits";
     bool hasExt = dataLabel.size() >= ext.size()
                   && dataLabel.compare(dataLabel.size() - ext.size(), ext.size(), ext) == 0;
-    return hasExt ? dataLabel : dataLabel + ext;
+    string base = hasExt ? dataLabel.substr(0, dataLabel.size() - ext.size()) : dataLabel;
+    char number[8];
+    snprintf(number, sizeof(number), "%03d", fileNumber);
+    return base + "_" + number;
 }
 
 // Returns an empty string on success, otherwise the error message
-static string copyDataFile(const string &dataLabel) {
-    string dataLocation = ServicesUtil::getProperty("DHS_SCIENCE_DATA_PATH", 1000);
-    if (dataLocation.empty()) {
-        return "GMP did not return DHS_SCIENCE_DATA_PATH";
-    }
-    string newLocation = dataLocation + "/" + fileNameFor(dataLabel);
+static string copyDataFile(const string &dataLocation, const string &sampleFile, const string &fileName) {
+    string newLocation = dataLocation + "/" + fileName + ".fits";
 
-    ifstream in(SAMPLE_FILE, ifstream::binary);
+    ifstream in(sampleFile.c_str(), ifstream::binary);
     if (!in) {
-        return string("Cannot read sample file ") + SAMPLE_FILE;
+        return "Cannot read sample file " + sampleFile;
     }
     ofstream out(newLocation.c_str(), ofstream::binary);
     if (!out) {
@@ -61,38 +92,118 @@ static string copyDataFile(const string &dataLabel) {
         return "Cannot write " + newLocation + ". Does the DHS science data path exist here?";
     }
     out << in.rdbuf();
-    cout << "Copied " << SAMPLE_FILE << " to " << newLocation << endl;
+    cout << "Copied " << sampleFile << " to " << newLocation << endl;
     return "";
 }
 
-static void postEvent(data::ObservationEvent eventType, int delayMs, const string &dataLabel) {
-    cout << "POST " << eventType << endl;
-    if (DataUtil::postObservationEvent(eventType, dataLabel) == status::ERROR) {
-        cerr << "ERROR posting " << eventType << endl;
+static const char *eventName(data::ObservationEvent eventType) {
+    switch (eventType) {
+    case data::OBS_PREP: return "OBS_PREP";
+    case data::OBS_START_ACQ: return "OBS_START_ACQ";
+    case data::OBS_END_ACQ: return "OBS_END_ACQ";
+    case data::OBS_START_READOUT: return "OBS_START_READOUT";
+    case data::OBS_END_READOUT: return "OBS_END_READOUT";
+    case data::OBS_START_DSET_WRITE: return "OBS_START_DSET_WRITE";
+    case data::OBS_END_DSET_WRITE: return "OBS_END_DSET_WRITE";
+    default: return "UNKNOWN";
+    }
+}
+
+static void postEvent(data::ObservationEvent eventType, long delayMs, const string &dataLabel,
+                      const string &fileName, const string &detector) {
+    {
+        lock_guard<mutex> lock(postMutex);
+        cout << "POST " << eventName(eventType) << " file " << fileName << " detector " << detector << endl;
+        if (DataUtil::postObservationEvent(eventType, dataLabel, fileName) == status::ERROR) {
+            cerr << "ERROR posting " << eventName(eventType) << " file " << fileName
+                 << " detector " << detector << endl;
+        }
     }
     decaf::util::concurrent::TimeUnit::MILLISECONDS.sleep(delayMs);
+}
+
+// Returns an empty string on success, otherwise the error message
+static string integrate(const Run &run, const string &dataLocation, const string &dataLabel,
+                        atomic<int> &fileNumber) {
+    try {
+        for (int n = 1; n <= run.count; n++) {
+            string fileName = fileNameFor(dataLabel, ++fileNumber);
+            const string &detector = run.detector->name;
+            postEvent(data::OBS_PREP, 400, dataLabel, fileName, detector);
+            postEvent(data::OBS_START_ACQ, run.intTimeMs, dataLabel, fileName, detector);
+            postEvent(data::OBS_END_ACQ, 200, dataLabel, fileName, detector);
+            postEvent(data::OBS_START_READOUT, 1, dataLabel, fileName, detector);
+            postEvent(data::OBS_END_READOUT, 1, dataLabel, fileName, detector);
+            postEvent(data::OBS_START_DSET_WRITE, 200, dataLabel, fileName, detector);
+            string error = copyDataFile(dataLocation, run.detector->sampleFile, fileName);
+            if (!error.empty()) {
+                return error;
+            }
+            postEvent(data::OBS_END_DSET_WRITE, 1, dataLabel, fileName, detector);
+        }
+    } catch (std::exception &e) {
+        return run.detector->name + ": " + e.what();
+    }
+    return "";
+}
+
+// Throws if a value of the last APPLY is missing or not a number
+static vector<Run> appliedRuns() {
+    vector<Run> runs;
+    for (const Detector &detector : DETECTORS) {
+        string prefix = "SCO:DC:" + detector.name;
+        if (appliedValue(prefix + ".enabled") != "true") {
+            continue;
+        }
+        Run run = {&detector, stol(appliedValue(prefix + ".intTime")),
+                   stoi(appliedValue(prefix + ".integrationCount"))};
+        runs.push_back(run);
+    }
+    return runs;
+}
+
+// Returns an empty string on success, otherwise the error message
+static string integrateAll(const string &dataLabel) {
+    vector<Run> runs = appliedRuns();
+    if (runs.empty()) {
+        return "No detector is enabled. Send an APPLY first";
+    }
+    string dataLocation = ServicesUtil::getProperty("DHS_SCIENCE_DATA_PATH", 1000);
+    if (dataLocation.empty()) {
+        return "GMP did not return DHS_SCIENCE_DATA_PATH";
+    }
+
+    atomic<int> fileNumber(0);
+    vector<string> errors(runs.size());
+    vector<thread> workers;
+    for (size_t i = 0; i < runs.size(); i++) {
+        cout << runs[i].detector->name << ": " << runs[i].count << " x " << runs[i].intTimeMs << " ms" << endl;
+        workers.emplace_back([&, i]() { errors[i] = integrate(runs[i], dataLocation, dataLabel, fileNumber); });
+    }
+    for (thread &t : workers) {
+        t.join();
+    }
+    for (const string &error : errors) {
+        if (!error.empty()) {
+            return error;
+        }
+    }
+    return "";
 }
 
 static void observe(ActionId id, const string &dataLabel) {
     pHandlerResponse response;
     try {
         cout << "Observing " << dataLabel << endl;
-        postEvent(data::OBS_PREP, 400, dataLabel);
-        postEvent(data::OBS_START_ACQ, 3000, dataLabel);
-        postEvent(data::OBS_END_ACQ, 200, dataLabel);
-        postEvent(data::OBS_START_READOUT, 1, dataLabel);
-        postEvent(data::OBS_END_READOUT, 1, dataLabel);
-        postEvent(data::OBS_START_DSET_WRITE, 200, dataLabel);
-        string error = copyDataFile(dataLabel);
+        string error = integrateAll(dataLabel);
         if (error.empty()) {
-            postEvent(data::OBS_END_DSET_WRITE, 1, dataLabel);
             response = HandlerResponse::create(HandlerResponse::COMPLETED);
         } else {
             cerr << error << endl;
             response = HandlerResponse::createError(error);
         }
     } catch (std::exception &e) {
-        // Includes GIAPI timeouts, e.g. GMP not answering the data path request
+        // Includes GIAPI timeouts and APPLY values that are not numbers
         cerr << "Observation " << dataLabel << " failed: " << e.what() << endl;
         response = HandlerResponse::createError(e.what());
     }
@@ -158,8 +269,10 @@ public:
                                     Activity activity, pConfiguration config) {
         cout << "APPLY " << (activity == PRESET ? "PRESET" : "START") << " id " << id << endl;
         if (config) {
+            lock_guard<mutex> lock(appliedMutex);
             for (const string &key : config->getKeys()) {
                 cout << "  " << key << " = " << config->getValue(key) << endl;
+                applied[key] = config->getValue(key);
             }
         }
         if (activity == PRESET) {
