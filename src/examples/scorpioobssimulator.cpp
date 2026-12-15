@@ -67,7 +67,7 @@ static string appliedValue(const string &key) {
     return it == applied.end() ? "" : it->second;
 }
 
-// GDS expects the file name without .fits
+// GDS reads the file under the exact name sent in the events and writes <name>.fits
 static string fileNameFor(const string &dataLabel, int fileNumber) {
     const string ext = ".fits";
     bool hasExt = dataLabel.size() >= ext.size()
@@ -80,7 +80,7 @@ static string fileNameFor(const string &dataLabel, int fileNumber) {
 
 // Returns an empty string on success, otherwise the error message
 static string copyDataFile(const string &dataLocation, const string &sampleFile, const string &fileName) {
-    string newLocation = dataLocation + "/" + fileName + ".fits";
+    string newLocation = dataLocation + "/" + fileName;
 
     ifstream in(sampleFile.c_str(), ifstream::binary);
     if (!in) {
