@@ -24,7 +24,7 @@ pJmsObsEventProducer JmsObsEventProducer::create()
 }
 
 int JmsObsEventProducer::postEvent(data::ObservationEvent event,
-		const std::string &dataLabel) noexcept(false) {
+        const std::string &dataLabel, const std::string &fileName) noexcept(false) {
 
 	std::string eventName = "UNKNOWN";
 
@@ -55,12 +55,12 @@ int JmsObsEventProducer::postEvent(data::ObservationEvent event,
 	}
 
 	/* If the string is empty, this is an error */
-	if (StringUtil::isEmpty(dataLabel)) {
-		LOG4CXX_WARN(logger, "The datalabel cannot be empty for observation event "<< eventName);
+    if (StringUtil::isEmpty(dataLabel) || StringUtil::isEmpty(fileName)) {
+        LOG4CXX_WARN(logger, "The datalabel and filename cannot be empty for observation event "<< eventName);
 		return status::ERROR;
 	}
 
-	LOG4CXX_INFO(logger, "Observation Event: " << eventName << " datalabel: " << dataLabel);
+    LOG4CXX_INFO(logger, "Observation Event: " << eventName << " datalabel: " << dataLabel << " filename: " << fileName);
 
 
 	Message * msg = NULL;
@@ -68,7 +68,10 @@ int JmsObsEventProducer::postEvent(data::ObservationEvent event,
 		msg = _session->createMessage();
 
 		msg->setStringProperty(GMPKeys::GMP_DATA_OBSEVENT_NAME, eventName);
-		msg->setStringProperty(GMPKeys::GMP_DATA_OBSEVENT_FILENAME, dataLabel);
+        msg->setStringProperty(GMPKeys::GMP_DATA_OBSEVENT_FILENAME, fileName);
+        if (fileName != dataLabel) {
+            msg->setStringProperty(GMPKeys::GMP_DATA_OBSEVENT_DATALABEL, dataLabel);
+        }
 
 		_producer->send(msg);
 
@@ -80,7 +83,7 @@ int JmsObsEventProducer::postEvent(data::ObservationEvent event,
 			delete msg;
 		}
 		throw CommunicationException("Problem sending observation event "
-				+ eventName + " associated to filename: " + dataLabel);
+				+ eventName + " associated to filename: " + fileName);
 	}
 
 	return status::OK;

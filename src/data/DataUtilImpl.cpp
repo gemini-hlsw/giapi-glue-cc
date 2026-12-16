@@ -27,7 +27,14 @@ pDataUtilImpl DataUtilImpl::Instance() noexcept(false) {
 int DataUtilImpl::postObservationEvent(data::ObservationEvent event,
 		const std::string & datalabel) noexcept(false) {
 
-	return pObsEventProducer->postEvent(event, datalabel);
+    return postObservationEvent(event, datalabel, datalabel);
+
+}
+
+int DataUtilImpl::postObservationEvent(data::ObservationEvent event,
+        const std::string & datalabel, const std::string & filename) noexcept(false) {
+
+    return pObsEventProducer->postEvent(event, datalabel, filename);
 
 }
 
