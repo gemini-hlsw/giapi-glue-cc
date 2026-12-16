@@ -1,10 +1,13 @@
 /**
  * Simulates the SCORPIO side of an observation. APPLY for SCO:* keys is
- * printed, remembered and completes after 5 s. For each OBSERVE START every
- * detector enabled by the last APPLY runs integrationCount integrations of
- * intTime ms. Each integration copies the sample FITS file of its detector to
- * the DHS science data path as <label>_<nnn> and posts the observation events
- * of that file. Detectors run at the same time and share the file numbering.
+ * printed, remembered and completes after 5 s. The four visible detectors
+ * (g, r, z, i) take their settings in pairs, from VIS_gr and VIS_zi. For each
+ * OBSERVE START every detector enabled by the last APPLY runs integrationCount
+ * integrations of intTime ms. Each integration copies the sample FITS file of
+ * its detector to the DHS science data path as <label>_<nnn> and posts the
+ * observation events of that file. Detectors run at the same time and share
+ * the file numbering. Before the first event of a file its name is published
+ * in the fileName status of its detector.
  *
  * GDS open/keywords/close are left to the sequence executor, as in the real
  * system. Requires GMP running on gmp.hostname.
@@ -30,6 +33,7 @@
 #include <giapi/HandlerResponse.h>
 #include <giapi/SequenceCommandHandler.h>
 #include <giapi/ServicesUtil.h>
+#include <giapi/StatusUtil.h>
 #include <giapi/giapi.h>
 #include <giapi/giapiexcept.h>
 
@@ -39,12 +43,18 @@ using namespace std;
 
 struct Detector {
     string name;
+    string settings;
     string sampleFile;
 };
 
+static const string GR_SAMPLE = "test-042_STANDARD_VISVis19_36_27_S20261113S0001_002.fits";
+static const string ZI_SAMPLE = "test-042_STANDARD_VISVis19_36_27_S20261113S0001_001.fits";
+
 static const vector<Detector> DETECTORS = {
-    {"VIS_zi", "test-042_STANDARD_VISVis19_36_27_S20261113S0001_001.fits"},
-    {"VIS_gr", "test-042_STANDARD_VISVis19_36_27_S20261113S0001_002.fits"}
+    {"VIS_g", "VIS_gr", GR_SAMPLE},
+    {"VIS_r", "VIS_gr", GR_SAMPLE},
+    {"VIS_z", "VIS_zi", ZI_SAMPLE},
+    {"VIS_i", "VIS_zi", ZI_SAMPLE}
 };
 
 struct Run {
@@ -122,6 +132,22 @@ static void postEvent(data::ObservationEvent eventType, long delayMs, const stri
     decaf::util::concurrent::TimeUnit::MILLISECONDS.sleep(delayMs);
 }
 
+static string fileNameStatus(const Detector &detector) {
+    return "SCO:DC:" + detector.name + ".fileName";
+}
+
+static void postFileName(const Detector &detector, const string &fileName) {
+    string name = fileNameStatus(detector);
+    lock_guard<mutex> lock(postMutex);
+    cout << "STATUS " << name << " = " << fileName << endl;
+    // Clearing first marks the item changed, so a repeated file name is still posted
+    if (StatusUtil::setValueAsString(name, "") == status::ERROR
+        || StatusUtil::setValueAsString(name, fileName) == status::ERROR
+        || StatusUtil::postStatus(name) == status::ERROR) {
+        cerr << "ERROR publishing " << name << " = " << fileName << endl;
+    }
+}
+
 // Returns an empty string on success, otherwise the error message
 static string integrate(const Run &run, const string &dataLocation, const string &dataLabel,
                         atomic<int> &fileNumber) {
@@ -129,6 +155,7 @@ static string integrate(const Run &run, const string &dataLocation, const string
         for (int n = 1; n <= run.count; n++) {
             string fileName = fileNameFor(dataLabel, ++fileNumber);
             const string &detector = run.detector->name;
+            postFileName(*run.detector, fileName);
             postEvent(data::OBS_PREP, 400, dataLabel, fileName, detector);
             postEvent(data::OBS_START_ACQ, run.intTimeMs, dataLabel, fileName, detector);
             postEvent(data::OBS_END_ACQ, 200, dataLabel, fileName, detector);
@@ -151,7 +178,7 @@ static string integrate(const Run &run, const string &dataLocation, const string
 static vector<Run> appliedRuns() {
     vector<Run> runs;
     for (const Detector &detector : DETECTORS) {
-        string prefix = "SCO:DC:" + detector.name;
+        string prefix = "SCO:DC:" + detector.settings;
         if (appliedValue(prefix + ".enabled") != "true") {
             continue;
         }
@@ -318,6 +345,9 @@ int main(int argc, char **argv) {
 
     try {
         cout << "Starting SCORPIO Observation Simulator, waiting for APPLY and OBSERVE" << endl;
+        for (const Detector &detector : DETECTORS) {
+            StatusUtil::createStatusItem(fileNameStatus(detector), type::STRING);
+        }
         pSequenceCommandHandler applyHandler = ScorpioApplyHandler::create();
         CommandUtil::subscribeApply("SCO", SET_PRESET_START, applyHandler);
         pSequenceCommandHandler handler = ScorpioObserveHandler::create();
