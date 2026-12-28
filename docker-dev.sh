@@ -8,9 +8,12 @@
 #   --broker     use a throwaway ActiveMQ container instead of a GMP on this machine
 #   GMP_HOST     broker host as seen from the container (default: host.docker.internal)
 #   IMAGE        image to run (default: giapi-glue-cc)
+#   DHS_DIR      folder shared with GMP at the same path, set it to the GMP's
+#                DHS_SCIENCE_DATA_PATH (default: /tmp)
 set -euo pipefail
 
 IMAGE=${IMAGE:-giapi-glue-cc}
+DHS_DIR=${DHS_DIR:-/tmp}
 ROOT=$(cd "$(dirname "$0")" && pwd)
 WORKDIR=/home/software/giapi-glue-cc
 NETWORK=giapi-net
@@ -48,7 +51,8 @@ tty_args=(-i)
 # Empty-array expansion guarded for macOS bash 3.2 under set -u
 docker run "${tty_args[@]}" --rm ${net_args[@]+"${net_args[@]}"} \
     -v "$ROOT/src/examples:$WORKDIR/src/examples" \
+    -v "$DHS_DIR:$DHS_DIR" \
     -w "$WORKDIR/src/examples" \
-    -e GMP_CONFIGURATION=/tmp/gmp.properties \
+    -e GMP_CONFIGURATION=/home/software/gmp.properties \
     --entrypoint /bin/bash "$IMAGE" \
-    -c "echo gmp.hostname=$GMP_HOST > /tmp/gmp.properties && $cmd"
+    -c "echo gmp.hostname=$GMP_HOST > /home/software/gmp.properties && $cmd"

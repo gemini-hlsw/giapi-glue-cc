@@ -33,6 +33,9 @@ public:
 	 */
 	int postObservationEvent(data::ObservationEvent event, const std::string & datalabel) noexcept(false);
 
+    int postObservationEvent(data::ObservationEvent event, const std::string & datalabel,
+            const std::string & filename) noexcept(false);
+
 	/**
 	 * @throws CommunicationException If there is an error sending the event
 	 *         to the GMP via JMS.

@@ -38,6 +38,17 @@ public:
 	static int postObservationEvent(data::ObservationEvent event,
 			const std::string & datalabel) noexcept(false);
 
+    /**
+     * Same as above, for instruments that write several files for one
+     * datalabel. Send every event of a file with the same datalabel and
+     * the same filename.
+     *
+     * @param filename name of the file this event refers to
+     */
+    static int postObservationEvent(data::ObservationEvent event,
+            const std::string & datalabel,
+            const std::string & filename) noexcept(false);
+
 	/**
 	 * Send an ancillary file event associated to the given datalabel
 	 * to the GMP.

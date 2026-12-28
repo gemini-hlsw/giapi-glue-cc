@@ -37,15 +37,16 @@ public:
 	/**
 	 * Sends the observation event to the GMP via JMS
 	 * @param event the Observation event to send
-	 * @param dataLabel the fits filename associated to this observation event
-	 * @return  status::ERROR if the event is invalid or the dataLabel is empty.
+     * @param dataLabel the datalabel of the observation
+     * @param fileName the fits filename associated to this observation event
+     * @return  status::ERROR if the event is invalid or a name is empty.
 	 *          Otherwise it returns status::OK
 	 * @throws CommunicationException If there is a failure in sending
 	 *        the observation event to the GMP.
 	 *
 	 */
-	int postEvent(data::ObservationEvent event, const std::string &dataLabel)
-			noexcept(false);
+    int postEvent(data::ObservationEvent event, const std::string &dataLabel,
+            const std::string &fileName) noexcept(false);
 
 private:
 	/**

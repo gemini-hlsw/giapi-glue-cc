@@ -13,6 +13,11 @@ int DataUtil::postObservationEvent(data::ObservationEvent event,
 	return DataUtilImpl::Instance()->postObservationEvent(event, datalabel);
 }
 
+int DataUtil::postObservationEvent(data::ObservationEvent event,
+        const std::string & datalabel, const std::string & filename) noexcept(false) {
+    return DataUtilImpl::Instance()->postObservationEvent(event, datalabel, filename);
+}
+
 int DataUtil::postAncillaryFileEvent(const std::string & filename,
 		const std::string & datalabel) noexcept(false) {
 	return DataUtilImpl::Instance()->postAncillaryFileEvent(filename, datalabel);
